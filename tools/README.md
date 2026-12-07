@@ -52,5 +52,18 @@ It is used as follows, from its project directory:
 dotnet run -- -o ..\..\..\data\game
 ```
 
+## TcCsvExporter
+
+The TcCsvExporter script exports the Traditional Chinese (`tc`) game data from
+the datamined CSVs in [thewakingsands/ffxiv-datamining-tc][tc-datamining], so
+the data can be updated without a Traditional Chinese game client. It produces
+the same files as the main exporter does with `-l tc`. It needs only Python 3,
+and is used as follows, from its directory:
+
+```bash
+python3 export.py -o ../../data/game
+```
+
 [chinese-xivapi]: https://xivapi-v2.xivcdn.com/
 [lalafell]: https://github.com/kokose1234/Lalafell.API
+[tc-datamining]: https://github.com/thewakingsands/ffxiv-datamining-tc
