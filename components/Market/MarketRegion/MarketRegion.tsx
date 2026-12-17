@@ -1,6 +1,5 @@
 import { t, Trans } from '@lingui/macro';
 import Image from 'next/image';
-import { useRef } from 'react';
 import { sprintf } from 'sprintf-js';
 import { DataCenter } from '../../../types/game/DataCenter';
 import { Item } from '../../../types/game/Item';
@@ -222,30 +221,13 @@ export default function MarketRegion({
 export interface DynamicMarketRegionProps extends Omit<MarketRegionProps, 'dcMarkets'> {}
 
 MarketRegion.Dynamic = function DynamicMarketRegion(props: DynamicMarketRegionProps) {
-  const { data: markets, isValidating } = useDataCenterMarkets(
+  const { data: markets } = useDataCenterMarkets(
     props.dcs.map((dc) => dc.name),
     props.item.id
   );
-  const lastMatchedRef = useRef<{ dcs: DataCenter[]; markets: Record<string, MarketV2> } | null>(
-    null
-  );
-
-  const hasMatchingData = markets != null && props.dcs.some((dc) => markets[dc.name] != null);
-  if (hasMatchingData && markets) {
-    lastMatchedRef.current = { dcs: props.dcs, markets };
-  }
-
-  const display = hasMatchingData ? { dcs: props.dcs, markets: markets! } : lastMatchedRef.current;
-
-  if (!display) {
+  if (!markets) {
     return <MarketWorld.Skeleton />;
   }
 
-  return (
-    <div
-      style={{ opacity: !hasMatchingData || isValidating ? 0.65 : 1, transition: 'opacity 150ms' }}
-    >
-      <MarketRegion {...props} dcs={display.dcs} dcMarkets={display.markets} />
-    </div>
-  );
+  return <MarketRegion {...props} dcMarkets={markets} />;
 };
