@@ -2,7 +2,7 @@ import { Trans } from '@lingui/macro';
 import { GetServerSidePropsContext, NextPage } from 'next';
 import { unstable_getServerSession } from 'next-auth';
 import Head from 'next/head';
-import { useCallback, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useState } from 'react';
 import { Database } from '../../db';
 import { RecentlyViewedList, USER_LIST_MAX_ITEMS } from '../../db/user-list';
 import useSettings from '../../hooks/useSettings';
@@ -26,7 +26,6 @@ import MarketRegionUpdateTimes from '../../components/Market/MarketRegionUpdateT
 import ErrorBoundary from '../../components/ErrorBoundary/ErrorBoundary';
 import { FETCH_OPTIONS, getBaseUrl } from '../../service/universalis';
 import retry, { Options } from 'retry-as-promised';
-import Spacing from '../../components/Spacing/Spacing';
 import { Item } from '../../types/game/Item';
 import { Language } from '../../types/universalis/lang';
 import { useRegionMarket } from '../../hooks/market';
@@ -143,6 +142,7 @@ const StaticMarkets = ({
 interface DynamicMarketsProps {
   item: Item;
   region: string;
+  allDcs: DataCenter[];
   selectedServer: Server;
   setSelectedServer: (server: Server) => void;
   lang: Language;
@@ -156,10 +156,18 @@ const DynamicMarkets = ({
   selectedServer,
   setSelectedServer,
   region,
+  allDcs,
   lang,
 }: DynamicMarketsProps) => {
   const { data: market } = useRegionMarket(region, item.id);
-  const { data: dcs } = useDataCenters(region);
+  const { data: fetchedDcs } = useDataCenters(allDcs.length > 0 ? null : region);
+  const dcs = useMemo(
+    () =>
+      allDcs.length > 0
+        ? allDcs.filter((dc) => dc.region === region)
+        : fetchedDcs?.filter((dc) => dc.region === region),
+    [allDcs, fetchedDcs, region]
+  );
 
   const getWorldUploadTimes = useCallback(
     (dc?: DataCenter) => {
@@ -222,7 +230,7 @@ const DynamicMarkets = ({
           <div className="tab-page tab-summary open">
             <ErrorBoundary>
               <MarketServerUpdateTimes
-                worlds={dc.worlds.sort((a, b) => a.name.localeCompare(b.name))}
+                worlds={dc.worlds.slice().sort((a, b) => a.name.localeCompare(b.name))}
                 worldUploadTimes={getWorldUploadTimes(dc)}
                 setSelectedServer={setSelectedServer}
               />
@@ -242,20 +250,19 @@ interface MarketsProps {
   markets?: Record<number | string, any>;
   homeDc: DataCenter;
   dcs: DataCenter[];
+  allDcs: DataCenter[];
   selectedServer: Server;
   setSelectedServer: (server: Server) => void;
   lang: Language;
 }
 
 const Markets = (props: MarketsProps) => {
-  // Render the data we already hydrated if we hydrated it; otherwise use the dynamic component because
-  // we didn't hydrate it and need to fetch the data dynamically.
   if (
     props.markets !== undefined &&
     props.selectedServer.type === 'dc' &&
     props.markets[props.selectedServer.dc.name] !== undefined
   ) {
-    const markets = props.markets; // Help TS out a bit
+    const markets = props.markets;
     return <StaticMarkets {...props} markets={markets} />;
   } else {
     return <DynamicMarkets {...props} />;
@@ -294,10 +301,23 @@ const Market: NextPage<MarketProps> = ({
     dcs.flatMap((dc) => dc.worlds).find((world) => world.name === homeWorld)?.id ?? 56;
   const lastSelectedServer = settings['mogboard_last_selected_server'] || null;
 
+  const normalizeServer = useCallback(
+    (s: Server): Server => {
+      if (s.type === 'region') {
+        const regionDcs = allDcs.filter((dc) => dc.region === s.region);
+        if (regionDcs.length === 1) {
+          return { type: 'dc', dc: regionDcs[0] };
+        }
+      }
+      return s;
+    },
+    [allDcs]
+  );
+
   const findServer: (s: string | null) => Server = (s: string | null) => {
-    // Match region
+    // Match region (single-DC regions normalize directly to that DC)
     if ((REGIONS as readonly (string | null)[]).includes(s)) {
-      return { type: 'region', region };
+      return normalizeServer({ type: 'region', region });
     }
 
     // Match world on the user's home DC
@@ -367,17 +387,23 @@ const Market: NextPage<MarketProps> = ({
   const [dynamicServer, setDynamicServerBase] = useState<Server | null>(null);
   const [dynamicRegion, setDynamicRegion] = useState<Region | null>(null);
 
-  const setDynamicServer = useCallback((s: Server | null) => {
-    if (s == null) {
-      setDynamicRegion(null);
-    } else if (s.type === 'region') {
-      setDynamicRegion(s.region);
-    } else if (s.type === 'dc') {
-      setDynamicRegion(s.dc.region);
-    }
-    // World selections retain the region of the surrounding dynamic context.
-    setDynamicServerBase(s);
-  }, []);
+  const setDynamicServer = useCallback(
+    (s: Server | null) => {
+      if (s == null) {
+        setDynamicRegion(null);
+      } else if (s.type === 'region') {
+        setDynamicRegion(s.region);
+      } else if (s.type === 'dc') {
+        setDynamicRegion(s.dc.region);
+      } else {
+        const worldRegion =
+          allDcs.find((dc) => dc.worlds.some((w) => w.id === s.world.id))?.region ?? null;
+        setDynamicRegion(worldRegion);
+      }
+      setDynamicServerBase(s);
+    },
+    [allDcs]
+  );
 
   const selectServer = useCallback(
     (s: Server) => {
@@ -396,18 +422,27 @@ const Market: NextPage<MarketProps> = ({
     [setLastSelectedServer, setDynamicServer]
   );
 
-  // Selections made within the dynamic view (e.g. the update-time world
-  // links) replace the dynamic selection, preserving the external
-  // region/data center context instead of resetting to the home region.
-  const selectDynamicServer = useCallback(
-    (s: Server) => {
-      if (dynamicServer != null) {
-        setDynamicServer(s);
-      } else {
+  const availableRegions: readonly Region[] = isGlobalServerRegion(region)
+    ? [region, ...REGIONS.filter((r) => r !== region && isGlobalServerRegion(r))]
+    : [region];
+
+  const handleSelectServer = useCallback(
+    (rawServer: Server) => {
+      const s = normalizeServer(rawServer);
+      const targetRegion =
+        s.type === 'region'
+          ? s.region
+          : s.type === 'dc'
+          ? s.dc.region
+          : allDcs.find((dc) => dc.worlds.some((w) => w.id === s.world.id))?.region ?? region;
+
+      if (targetRegion === region) {
         selectServer(s);
+      } else {
+        setDynamicServer(s);
       }
     },
-    [dynamicServer, selectServer, setDynamicServer]
+    [allDcs, normalizeServer, region, selectServer, setDynamicServer]
   );
 
   const item = getItem(itemId, lang);
@@ -453,30 +488,15 @@ const Market: NextPage<MarketProps> = ({
             <div className={`item_nav ${mobileNavOpen ? 'open' : ''}`}>
               <MarketServerSelector
                 region={region}
+                regions={availableRegions}
                 homeDc={homeDc}
                 dcs={dcs}
+                allDcs={allDcs}
                 homeWorldName={settings['mogboard_server']}
                 selectedServer={dynamicServer ?? selectedServer}
-                setSelectedServer={selectServer}
+                setSelectedServer={handleSelectServer}
               />
             </div>
-            {isGlobalServerRegion(region) &&
-              REGIONS.filter((r) => r !== region && isGlobalServerRegion(r)).length > 0 && (
-                <>
-                  <Spacing size={10} />
-                  <div className={`item_nav ${mobileNavOpen ? 'open' : ''}`}>
-                    <ErrorBoundary>
-                      <MarketServerSelector.MultiRegion
-                        regions={REGIONS.filter((r) => r !== region && isGlobalServerRegion(r))}
-                        dcs={allDcs}
-                        selectedServer={dynamicServer ?? selectedServer}
-                        setSelectedServer={setDynamicServer}
-                        homeWorldName={settings['mogboard_server']}
-                      />
-                    </ErrorBoundary>
-                  </div>
-                </>
-              )}
           </div>
           <Markets
             item={item}
@@ -484,8 +504,9 @@ const Market: NextPage<MarketProps> = ({
             markets={dynamicServer ? undefined : markets}
             homeDc={homeDc}
             dcs={dcs}
+            allDcs={allDcs}
             selectedServer={dynamicServer ?? selectedServer}
-            setSelectedServer={selectDynamicServer}
+            setSelectedServer={handleSelectServer}
             lang={lang}
           />
         </div>

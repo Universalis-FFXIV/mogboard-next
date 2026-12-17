@@ -21,9 +21,9 @@ const getSortedServers = () =>
       throw err;
     });
 
-export default function useDataCenters(region?: string) {
+export default function useDataCenters(region?: string | null) {
   return useSWR(
-    `$servers-${region}`,
+    region === null ? null : `$servers-${region}`,
     () => {
       console.log('[useDataCenters] fetching for region:', region);
       return getSortedServers()
