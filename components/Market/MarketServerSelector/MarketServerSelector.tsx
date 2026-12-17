@@ -54,6 +54,16 @@ function resolveServerDc(
   return undefined;
 }
 
+export function normalizeSingleDcServer(server: Server, dcs: readonly DataCenter[]): Server {
+  if (server.type === 'region') {
+    const regionDcs = dcs.filter((dc) => dc.region === server.region);
+    if (regionDcs.length === 1) {
+      return { type: 'dc', dc: regionDcs[0] };
+    }
+  }
+  return server;
+}
+
 const getShownWorlds = (
   selectedServer: Server,
   regions: readonly Region[],
@@ -164,12 +174,7 @@ export default function MarketServerSelector({
   );
 
   const handleSelectRegion = (r: Region) => {
-    const rDcs = scopeDcs.filter((dc) => dc.region === r);
-    if (rDcs.length === 1) {
-      setSelectedServer({ type: 'dc', dc: rDcs[0] });
-    } else {
-      setSelectedServer({ type: 'region', region: r });
-    }
+    setSelectedServer(normalizeSingleDcServer({ type: 'region', region: r }, scopeDcs));
   };
 
   const renderRegionRow = () => (

@@ -14,7 +14,9 @@ import { PHPObject } from '../../db/PHPObject';
 import { ListsDispatchAction } from '../../components/Market/MarketNav/MarketNav';
 import MarketDataCenter from '../../components/Market/MarketDataCenter/MarketDataCenter';
 import MarketWorld from '../../components/Market/MarketWorld/MarketWorld';
-import MarketServerSelector from '../../components/Market/MarketServerSelector/MarketServerSelector';
+import MarketServerSelector, {
+  normalizeSingleDcServer,
+} from '../../components/Market/MarketServerSelector/MarketServerSelector';
 import MarketItemHeader from '../../components/Market/MarketItemHeader/MarketItemHeader';
 import { getItem } from '../../data/game';
 import { Cookies } from 'react-cookie';
@@ -301,23 +303,10 @@ const Market: NextPage<MarketProps> = ({
     dcs.flatMap((dc) => dc.worlds).find((world) => world.name === homeWorld)?.id ?? 56;
   const lastSelectedServer = settings['mogboard_last_selected_server'] || null;
 
-  const normalizeServer = useCallback(
-    (s: Server): Server => {
-      if (s.type === 'region') {
-        const regionDcs = allDcs.filter((dc) => dc.region === s.region);
-        if (regionDcs.length === 1) {
-          return { type: 'dc', dc: regionDcs[0] };
-        }
-      }
-      return s;
-    },
-    [allDcs]
-  );
-
   const findServer: (s: string | null) => Server = (s: string | null) => {
     // Match region (single-DC regions normalize directly to that DC)
     if ((REGIONS as readonly (string | null)[]).includes(s)) {
-      return normalizeServer({ type: 'region', region });
+      return normalizeSingleDcServer({ type: 'region', region }, allDcs);
     }
 
     // Match world on the user's home DC
@@ -428,7 +417,7 @@ const Market: NextPage<MarketProps> = ({
 
   const handleSelectServer = useCallback(
     (rawServer: Server) => {
-      const s = normalizeServer(rawServer);
+      const s = normalizeSingleDcServer(rawServer, allDcs);
       const targetRegion =
         s.type === 'region'
           ? s.region
@@ -442,7 +431,7 @@ const Market: NextPage<MarketProps> = ({
         setDynamicServer(s);
       }
     },
-    [allDcs, normalizeServer, region, selectServer, setDynamicServer]
+    [allDcs, region, selectServer, setDynamicServer]
   );
 
   const item = getItem(itemId, lang);
