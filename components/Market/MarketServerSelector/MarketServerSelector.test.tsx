@@ -25,28 +25,45 @@ const dcs: DataCenter[] = [
   },
 ];
 
-describe('MarketServerSelector.MultiRegion', () => {
-  it('uses the supplied data centers when switching to another region', () => {
+describe('MarketServerSelector (data-driven hierarchy)', () => {
+  it('only shows data centers for the active region when switching regions', () => {
+    const regionSwitchDcs: DataCenter[] = [
+      ...dcs,
+      {
+        name: 'Primal',
+        region: 'North-America',
+        worlds: [{ id: 5, name: 'Leviathan' }],
+      },
+    ];
     const setSelectedServer = jest.fn();
 
     const { rerender } = render(
-      <MarketServerSelector.MultiRegion
-        regions={['Japan']}
-        dcs={dcs}
+      <MarketServerSelector
+        region="North-America"
+        regions={['North-America', 'Japan']}
+        homeDc={regionSwitchDcs[0]}
+        dcs={regionSwitchDcs.filter((dc) => dc.region === 'North-America')}
+        allDcs={regionSwitchDcs}
         selectedServer={{ type: 'region', region: 'North-America' }}
         setSelectedServer={setSelectedServer}
       />
     );
 
-    expect(screen.queryByRole('button', { name: /Aether/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Aether/ })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Primal/ })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Elemental/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Mana/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Japan/ }));
     expect(setSelectedServer).toHaveBeenCalledWith({ type: 'region', region: 'Japan' });
 
     rerender(
-      <MarketServerSelector.MultiRegion
-        regions={['Japan']}
-        dcs={dcs}
+      <MarketServerSelector
+        region="North-America"
+        regions={['North-America', 'Japan']}
+        homeDc={regionSwitchDcs[0]}
+        dcs={regionSwitchDcs.filter((dc) => dc.region === 'North-America')}
+        allDcs={regionSwitchDcs}
         selectedServer={{ type: 'region', region: 'Japan' }}
         setSelectedServer={setSelectedServer}
       />
@@ -55,10 +72,9 @@ describe('MarketServerSelector.MultiRegion', () => {
     expect(screen.getByRole('button', { name: /Elemental/ })).not.toBeNull();
     expect(screen.getByRole('button', { name: /Mana/ })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Aether/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Primal/ })).toBeNull();
   });
-});
 
-describe('MarketServerSelector (data-driven hierarchy)', () => {
   it('separates region and DC rows for multi-DC global regions without duplicating the region button', () => {
     const setSelectedServer = jest.fn();
 
@@ -83,7 +99,6 @@ describe('MarketServerSelector (data-driven hierarchy)', () => {
     expect(screen.getAllByRole('button', { name: /Japan/ })).toHaveLength(1);
     expect(dcRow?.textContent).toContain('Elemental');
     expect(dcRow?.textContent).toContain('Mana');
-    expect(screen.getByLabelText('Filter worlds')).not.toBeNull();
   });
 
   it('omits the DC row and resolves directly to the single DC for Oceania', () => {
@@ -121,7 +136,7 @@ describe('MarketServerSelector (data-driven hierarchy)', () => {
     expect(screen.getByRole('button', { name: /Bismarck/ })).not.toBeNull();
   });
 
-  it('collapses single-region single-DC (CN 28 worlds) into one summary button with persistent filter', () => {
+  it('collapses single-region single-DC (CN 28 worlds) into one summary button with dense grid', () => {
     const cnWorlds = Array.from({ length: 28 }, (_, idx) => ({
       id: 1100 + idx,
       name: idx === 0 ? '红玉海' : `CN-World-${idx + 1}`,
@@ -149,17 +164,9 @@ describe('MarketServerSelector (data-driven hierarchy)', () => {
     // Single summary button showing the DC name only, without redundant region button
     expect(screen.getByRole('button', { name: /陆行鸟/ })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /中国/ })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
     expect(container.querySelector('.item_nav_worlds--dense')).not.toBeNull();
     expect(container.querySelector('.item_nav_toggle_worlds')).toBeNull();
-
-    // Filter worlds by keyword
-    const filterInput = screen.getByLabelText('Filter worlds');
-    fireEvent.change(filterInput, { target: { value: '28' } });
-    expect(screen.getByRole('button', { name: 'CN-World-28' })).not.toBeNull();
-    expect(screen.queryByRole('button', { name: '红玉海' })).toBeNull();
-
-    // Clearing filter restores full 28-world dense grid
-    fireEvent.change(filterInput, { target: { value: '' } });
     expect(screen.getByRole('button', { name: '红玉海' })).not.toBeNull();
     expect(screen.getByRole('button', { name: 'CN-World-28' })).not.toBeNull();
   });

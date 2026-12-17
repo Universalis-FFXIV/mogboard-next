@@ -317,52 +317,6 @@
       }
     }
 
-    .item_nav_group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: stretch;
-
-      @include mq($until: tablet) {
-        width: 100%;
-      }
-    }
-
-    .item_nav_scope_actions {
-      margin-left: auto;
-      display: flex;
-      align-items: stretch;
-
-      @include mq($until: tablet) {
-        width: 100%;
-        border-top: solid 1px #000;
-      }
-
-      .item_nav_world_filter {
-        width: 150px;
-        background-color: rgba(0, 0, 0, 0.25);
-        color: #fff;
-        border: none;
-        border-left: solid 1px #000;
-        padding: 0 10px;
-        font-size: 13px;
-        outline: none;
-
-        &::placeholder {
-          color: var(--color6);
-        }
-
-        &:focus {
-          background-color: rgba(0, 0, 0, 0.4);
-        }
-
-        @include mq($until: tablet) {
-          flex: 1 1 auto;
-          border-left: none;
-          min-height: 36px;
-        }
-      }
-    }
-
     .item_nav_worlds {
       display: flex;
       flex-wrap: wrap;
@@ -381,12 +335,6 @@
         @include mq($until: tablet) {
           flex: 1 1 50%;
         }
-      }
-
-      .item_nav_worlds_empty {
-        padding: 10px 14px;
-        font-size: 13px;
-        color: var(--color4);
       }
 
       &.item_nav_worlds--dense {

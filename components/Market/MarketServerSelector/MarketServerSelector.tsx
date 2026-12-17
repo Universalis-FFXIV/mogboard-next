@@ -1,5 +1,4 @@
 import { t } from '@lingui/macro';
-import { useEffect, useState } from 'react';
 import { Region, Server, getServerRegionNameMap } from '../../../service/servers';
 import { DataCenter } from '../../../types/game/DataCenter';
 import { World } from '../../../types/game/World';
@@ -91,35 +90,38 @@ function renderWorldButtons(
   worlds: readonly World[],
   selectedServer: Server,
   homeWorldName: string | undefined,
-  setSelectedServer: (server: Server) => void,
-  dense: boolean
+  setSelectedServer: (server: Server) => void
 ) {
+  if (worlds.length === 0) {
+    return null;
+  }
+
   return (
-    <div className={`item_nav_worlds ${dense ? 'item_nav_worlds--dense' : ''}`}>
-      {worlds.length > 0 ? (
-        worlds.map((world) => {
-          const homeWorld = world.name === homeWorldName;
-          const icon = homeWorld ? 'xiv-ItemShard cw-home' : '';
-          const className = homeWorld ? 'home-world' : '';
-          return (
-            <button
-              key={world.id}
-              type="button"
-              className={`${className} ${
-                selectedServer.type === 'world' && world.name === selectedServer.world.name
-                  ? 'open'
-                  : ''
-              }`}
-              onClick={() => setSelectedServer({ type: 'world', world })}
-            >
-              {homeWorld && <i className={icon}></i>}
-              {world.name}
-            </button>
-          );
-        })
-      ) : (
-        <div className="item_nav_worlds_empty">{t`No matching worlds`}</div>
-      )}
+    <div
+      className={`item_nav_worlds ${
+        worlds.length > DENSE_WORLD_THRESHOLD ? 'item_nav_worlds--dense' : ''
+      }`}
+    >
+      {worlds.map((world) => {
+        const homeWorld = world.name === homeWorldName;
+        const icon = homeWorld ? 'xiv-ItemShard cw-home' : '';
+        const className = homeWorld ? 'home-world' : '';
+        return (
+          <button
+            key={world.id}
+            type="button"
+            className={`${className} ${
+              selectedServer.type === 'world' && world.name === selectedServer.world.name
+                ? 'open'
+                : ''
+            }`}
+            onClick={() => setSelectedServer({ type: 'world', world })}
+          >
+            {homeWorld && <i className={icon}></i>}
+            {world.name}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -134,8 +136,6 @@ export default function MarketServerSelector({
   selectedServer,
   setSelectedServer,
 }: MarketServerSelectorProps) {
-  const [worldFilter, setWorldFilter] = useState('');
-
   const availableRegions: readonly Region[] = regions && regions.length > 0 ? regions : [region];
   const scopeDcs: readonly DataCenter[] = allDcs && allDcs.length > 0 ? allDcs : dcs;
 
@@ -152,27 +152,16 @@ export default function MarketServerSelector({
       ? homeDc
       : regionDcs[0];
 
-  useEffect(() => {
-    setWorldFilter('');
-  }, [activeRegion, activeDc?.name, selectedServer.type]);
-
   const hasMultipleRegions = availableRegions.length > 1;
   const hasMultipleDcs = regionDcs.length > 1;
   const singleDc = regionDcs.length === 1 ? regionDcs[0] : undefined;
 
-  const allShownWorlds = getShownWorlds(
+  const shownWorlds = getShownWorlds(
     selectedServer,
     availableRegions,
     regionDcs,
     homeDc && homeDc.region === activeRegion ? homeDc : undefined
   );
-
-  const isDense = allShownWorlds.length > DENSE_WORLD_THRESHOLD;
-  const trimmedFilter = worldFilter.trim().toLowerCase();
-
-  const visibleWorlds = trimmedFilter
-    ? allShownWorlds.filter((w) => w.name.toLowerCase().includes(trimmedFilter))
-    : allShownWorlds;
 
   const handleSelectRegion = (r: Region) => {
     const rDcs = scopeDcs.filter((dc) => dc.region === r);
@@ -183,102 +172,78 @@ export default function MarketServerSelector({
     }
   };
 
-  const renderWorldActions = () =>
-    allShownWorlds.length > 0 && (
-      <div className="item_nav_scope_actions">
-        <input
-          type="text"
-          className="item_nav_world_filter"
-          value={worldFilter}
-          onChange={(e) => setWorldFilter(e.target.value)}
-          placeholder={t`Filter worlds...`}
-          aria-label={t`Filter worlds`}
-        />
-      </div>
-    );
-
   const renderRegionRow = () => (
     <div className="item_nav_scope item_nav_scope--regions">
-      <div className="item_nav_group">
-        {availableRegions.map((r) => {
-          const rDcs = scopeDcs.filter((dc) => dc.region === r);
-          const isSingleDcRegion = rDcs.length === 1;
-          const isExactRegionSelected =
-            selectedServer.type === 'region' && selectedServer.region === r;
-          const isSingleDcSelected =
-            isSingleDcRegion &&
-            ((selectedServer.type === 'dc' && selectedServer.dc.name === rDcs[0].name) ||
-              isExactRegionSelected);
-          const isOpen = isSingleDcRegion ? isSingleDcSelected : isExactRegionSelected;
-          const isScopeActive = !isOpen && r === activeRegion;
+      {availableRegions.map((r) => {
+        const rDcs = scopeDcs.filter((dc) => dc.region === r);
+        const isSingleDcRegion = rDcs.length === 1;
+        const isExactRegionSelected =
+          selectedServer.type === 'region' && selectedServer.region === r;
+        const isSingleDcSelected =
+          isSingleDcRegion &&
+          ((selectedServer.type === 'dc' && selectedServer.dc.name === rDcs[0].name) ||
+            isExactRegionSelected);
+        const isOpen = isSingleDcRegion ? isSingleDcSelected : isExactRegionSelected;
+        const isScopeActive = !isOpen && r === activeRegion;
 
-          return (
-            <button
-              key={r}
-              type="button"
-              className={`btn-summary ${isOpen ? 'open' : ''} ${
-                isScopeActive ? 'active-scope' : ''
-              }`}
-              onClick={() => handleSelectRegion(r)}
-            >
-              <i className="xiv-CrossWorld cw-summary"></i> {regionNameMapping.get(r)}
-            </button>
-          );
-        })}
-      </div>
-      {!hasMultipleDcs && renderWorldActions()}
+        return (
+          <button
+            key={r}
+            type="button"
+            className={`btn-summary ${isOpen ? 'open' : ''} ${isScopeActive ? 'active-scope' : ''}`}
+            onClick={() => handleSelectRegion(r)}
+          >
+            <i className="xiv-CrossWorld cw-summary"></i> {regionNameMapping.get(r)}
+          </button>
+        );
+      })}
     </div>
   );
 
   const renderSingleRegionSummaryRow = () => (
     <div className="item_nav_scope">
-      <div className="item_nav_group">
-        {singleDc ? (
+      {singleDc ? (
+        <button
+          type="button"
+          className={`btn-summary ${
+            (selectedServer.type === 'dc' && selectedServer.dc.name === singleDc.name) ||
+            (selectedServer.type === 'region' && selectedServer.region === activeRegion)
+              ? 'open'
+              : 'active-scope'
+          }`}
+          onClick={() => setSelectedServer({ type: 'dc', dc: singleDc })}
+        >
+          <i className="xiv-CrossWorld cw-summary"></i> {singleDc.name}
+        </button>
+      ) : (
+        <>
           <button
             type="button"
             className={`btn-summary ${
-              (selectedServer.type === 'dc' && selectedServer.dc.name === singleDc.name) ||
-              (selectedServer.type === 'region' && selectedServer.region === activeRegion)
+              selectedServer.type === 'region' && selectedServer.region === activeRegion
                 ? 'open'
-                : 'active-scope'
+                : ''
             }`}
-            onClick={() => setSelectedServer({ type: 'dc', dc: singleDc })}
+            onClick={() => setSelectedServer({ type: 'region', region: activeRegion })}
           >
-            <i className="xiv-CrossWorld cw-summary"></i> {singleDc.name}
+            <i className="xiv-CrossWorld cw-summary"></i> {regionNameMapping.get(activeRegion)}
           </button>
-        ) : (
-          <>
+          {regionDcs.map((dc) => (
             <button
+              key={`${dc.region}-${dc.name}`}
               type="button"
               className={`btn-summary ${
-                selectedServer.type === 'region' && selectedServer.region === activeRegion
-                  ? 'open'
-                  : ''
+                selectedServer.type === 'dc' && dc.name === selectedServer.dc.name ? 'open' : ''
               }`}
-              onClick={() => setSelectedServer({ type: 'region', region: activeRegion })}
+              onClick={() => setSelectedServer({ type: 'dc', dc })}
             >
-              <i className="xiv-CrossWorld cw-summary"></i> {regionNameMapping.get(activeRegion)}
+              <i className="xiv-CrossWorld cw-summary"></i> {dc.name}
             </button>
-            {regionDcs.map((dc) => (
-              <button
-                key={`${dc.region}-${dc.name}`}
-                type="button"
-                className={`btn-summary ${
-                  selectedServer.type === 'dc' && dc.name === selectedServer.dc.name ? 'open' : ''
-                }`}
-                onClick={() => setSelectedServer({ type: 'dc', dc })}
-              >
-                <i className="xiv-CrossWorld cw-summary"></i> {dc.name}
-              </button>
-            ))}
-          </>
-        )}
-      </div>
-      {renderWorldActions()}
+          ))}
+        </>
+      )}
     </div>
   );
-
-  const useDenseGrid = isDense && !trimmedFilter;
 
   return (
     <div className="item_nav_servers">
@@ -287,41 +252,30 @@ export default function MarketServerSelector({
           {renderRegionRow()}
           {hasMultipleDcs && (
             <div className="item_nav_scope item_nav_scope--dcs">
-              <div className="item_nav_group">
-                {regionDcs.map((dc) => {
-                  const isExactSelected =
-                    selectedServer.type === 'dc' && dc.name === selectedServer.dc.name;
-                  const isScopeActive =
-                    selectedServer.type === 'world' && activeDc?.name === dc.name;
-                  return (
-                    <button
-                      key={`${dc.region}-${dc.name}`}
-                      type="button"
-                      className={`btn-summary ${isExactSelected ? 'open' : ''} ${
-                        isScopeActive ? 'active-scope' : ''
-                      }`}
-                      onClick={() => setSelectedServer({ type: 'dc', dc })}
-                    >
-                      <i className="xiv-CrossWorld cw-summary"></i> {dc.name}
-                    </button>
-                  );
-                })}
-              </div>
-              {renderWorldActions()}
+              {regionDcs.map((dc) => {
+                const isExactSelected =
+                  selectedServer.type === 'dc' && dc.name === selectedServer.dc.name;
+                const isScopeActive = selectedServer.type === 'world' && activeDc?.name === dc.name;
+                return (
+                  <button
+                    key={`${dc.region}-${dc.name}`}
+                    type="button"
+                    className={`btn-summary ${isExactSelected ? 'open' : ''} ${
+                      isScopeActive ? 'active-scope' : ''
+                    }`}
+                    onClick={() => setSelectedServer({ type: 'dc', dc })}
+                  >
+                    <i className="xiv-CrossWorld cw-summary"></i> {dc.name}
+                  </button>
+                );
+              })}
             </div>
           )}
         </>
       ) : (
         renderSingleRegionSummaryRow()
       )}
-      {(visibleWorlds.length > 0 || trimmedFilter) &&
-        renderWorldButtons(
-          visibleWorlds,
-          selectedServer,
-          homeWorldName,
-          setSelectedServer,
-          useDenseGrid
-        )}
+      {renderWorldButtons(shownWorlds, selectedServer, homeWorldName, setSelectedServer)}
     </div>
   );
 }
@@ -381,70 +335,4 @@ MarketServerSelector.Dynamic = function DynamicMarketServerSelector(
   }
 
   return <MarketServerSelector {...props} dcs={dcs} />;
-};
-
-export interface MultiRegionMarketServerSelectorProps {
-  regions: readonly Region[];
-  dcs: readonly DataCenter[];
-  selectedServer: Server;
-  setSelectedServer: (server: Server) => void;
-  homeWorldName?: string;
-}
-
-MarketServerSelector.MultiRegion = function MultiRegionMarketServerSelector({
-  regions,
-  dcs,
-  selectedServer,
-  setSelectedServer,
-  homeWorldName,
-}: MultiRegionMarketServerSelectorProps) {
-  const selectedRegion = resolveServerRegion(selectedServer, dcs);
-
-  // Only show data centers when the selected region belongs to this selector
-  const currentSelectedRegion =
-    selectedRegion && regions.includes(selectedRegion) ? selectedRegion : undefined;
-
-  const filteredDcs = currentSelectedRegion
-    ? dcs.filter((dc) => dc.region === currentSelectedRegion)
-    : [];
-  const filteredWorlds = getShownWorlds(selectedServer, regions, filteredDcs, undefined);
-
-  return (
-    <div className="item_nav_servers">
-      <div className="item_nav_scope">
-        {regions.map((region) => (
-          <button
-            key={region}
-            type="button"
-            className={`btn-summary ${
-              selectedServer.type === 'region' && region === selectedServer.region ? 'open' : ''
-            }`}
-            onClick={() => setSelectedServer({ type: 'region', region })}
-          >
-            <i className="xiv-CrossWorld cw-summary"></i> {regionNameMapping.get(region)}
-          </button>
-        ))}
-        {filteredDcs.map((dc) => (
-          <button
-            key={`${dc.region}-${dc.name}`}
-            type="button"
-            className={`btn-summary ${
-              selectedServer.type === 'dc' && dc.name === selectedServer.dc.name ? 'open' : ''
-            }`}
-            onClick={() => setSelectedServer({ type: 'dc', dc })}
-          >
-            <i className="xiv-CrossWorld cw-summary"></i> {dc.name}
-          </button>
-        ))}
-      </div>
-      {filteredWorlds.length > 0 &&
-        renderWorldButtons(
-          filteredWorlds,
-          selectedServer,
-          homeWorldName,
-          setSelectedServer,
-          filteredWorlds.length > DENSE_WORLD_THRESHOLD
-        )}
-    </div>
-  );
 };
