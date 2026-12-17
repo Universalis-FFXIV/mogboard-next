@@ -80,10 +80,7 @@ const getShownWorlds = (
       ? dcs.filter((dc) => dc.region === selectedServer.region)
       : [];
 
-    return filteredDcs
-      .flatMap((dc) => dc.worlds)
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return filteredDcs.flatMap((dc) => dc.worlds).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   const currentDc = resolveServerDc(selectedServer, dcs);
