@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import ago from 's-ago';
 import { Server } from '../../../service/servers';
 import LinkButton from '../../LinkButton/LinkButton';
+import { DENSE_WORLD_THRESHOLD } from '../MarketServerSelector/MarketServerSelector';
 
 interface MarketServerUpdateTimesProps {
   worlds: { id: number; name: string }[];
@@ -17,7 +18,9 @@ export default function MarketServerUpdateTimes({
 }: MarketServerUpdateTimesProps) {
   return (
     <div
-      className={`market_update_times ${worlds.length > 10 ? 'market_update_times--dense' : ''}`}
+      className={`market_update_times ${
+        worlds.length > DENSE_WORLD_THRESHOLD ? 'market_update_times--dense' : ''
+      }`}
     >
       {worlds.map((world) => (
         <div key={world.id}>

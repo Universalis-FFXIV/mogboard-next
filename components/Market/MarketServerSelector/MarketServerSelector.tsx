@@ -5,7 +5,7 @@ import { World } from '../../../types/game/World';
 import useDataCenters from '../../../hooks/useDataCenters';
 import ContentLoader from 'react-content-loader';
 
-const DENSE_WORLD_THRESHOLD = 12;
+export const DENSE_WORLD_THRESHOLD = 12;
 
 interface MarketServerSelectorProps {
   region: Region;

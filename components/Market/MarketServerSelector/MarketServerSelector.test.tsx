@@ -107,4 +107,56 @@ describe('MarketServerSelector', () => {
     expect(screen.getByRole('button', { name: 'CN-World-1' })).not.toBeNull();
     expect(screen.getByRole('button', { name: 'CN-World-28' })).not.toBeNull();
   });
+
+  it('applies .item_nav_worlds--dense and sorts worlds alphabetically when a multi-DC region exceeds 12 worlds', () => {
+    const jpDcs: DataCenter[] = [
+      {
+        name: 'Elemental',
+        region: 'Japan',
+        worlds: [
+          { id: 101, name: 'Zeromus' },
+          { id: 102, name: 'Aegis' },
+          { id: 103, name: 'Tonberry' },
+          { id: 104, name: 'Atomos' },
+          { id: 105, name: 'Kujata' },
+          { id: 106, name: 'Carbuncle' },
+          { id: 107, name: 'Garuda' },
+        ],
+      },
+      {
+        name: 'Mana',
+        region: 'Japan',
+        worlds: [
+          { id: 201, name: 'Titan' },
+          { id: 202, name: 'Asura' },
+          { id: 203, name: 'Chocobo' },
+          { id: 204, name: 'Anima' },
+          { id: 205, name: 'Hades' },
+          { id: 206, name: 'Ixion' },
+          { id: 207, name: 'Masamune' },
+        ],
+      },
+    ];
+    const expectedOrder = jpDcs
+      .flatMap((dc) => dc.worlds.map((w) => w.name))
+      .sort((a, b) => a.localeCompare(b));
+    const setSelectedServer = jest.fn();
+
+    const { container } = render(
+      <MarketServerSelector
+        region="Japan"
+        homeDc={jpDcs[0]}
+        dcs={jpDcs}
+        selectedServer={{ type: 'region', region: 'Japan' }}
+        setSelectedServer={setSelectedServer}
+      />
+    );
+
+    const denseWorlds = container.querySelector('.item_nav_worlds--dense');
+    expect(denseWorlds).not.toBeNull();
+    const renderedNames = Array.from(denseWorlds!.querySelectorAll('button')).map((b) =>
+      b.textContent?.trim()
+    );
+    expect(renderedNames).toEqual(expectedOrder);
+  });
 });
