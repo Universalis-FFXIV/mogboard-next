@@ -2,13 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import MarketServerSelector from './MarketServerSelector';
 import { DataCenter } from '../../../types/game/DataCenter';
 
-jest.mock(
-  'simplebar-react',
-  () =>
-    ({ children }: { children: React.ReactNode }) =>
-      children
-);
-
 const dcs: DataCenter[] = [
   {
     name: 'Aether',
@@ -58,5 +51,60 @@ describe('MarketServerSelector.MultiRegion', () => {
     expect(screen.getByRole('button', { name: /Elemental/ })).not.toBeNull();
     expect(screen.getByRole('button', { name: /Mana/ })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Aether/ })).toBeNull();
+  });
+});
+
+describe('MarketServerSelector', () => {
+  it('renders summary buttons in .item_nav_scope and worlds in .item_nav_worlds', () => {
+    const setSelectedServer = jest.fn();
+    const jpDcs = dcs.filter((dc) => dc.region === 'Japan');
+
+    const { container } = render(
+      <MarketServerSelector
+        region="Japan"
+        homeDc={jpDcs[0]}
+        dcs={jpDcs}
+        selectedServer={{ type: 'dc', dc: jpDcs[0] }}
+        setSelectedServer={setSelectedServer}
+      />
+    );
+
+    const scopeRow = container.querySelector('.item_nav_scope');
+    const worldsRow = container.querySelector('.item_nav_worlds');
+    expect(scopeRow).not.toBeNull();
+    expect(worldsRow).not.toBeNull();
+    expect(scopeRow?.textContent).toContain('Japan');
+    expect(scopeRow?.textContent).toContain('Elemental');
+    expect(scopeRow?.textContent).toContain('Mana');
+    expect(worldsRow?.textContent).toContain('Tonberry');
+    expect(container.querySelector('.item_nav_worlds--dense')).toBeNull();
+  });
+
+  it('applies .item_nav_worlds--dense when a DC has many worlds (CN 28 worlds)', () => {
+    const cnWorlds = Array.from({ length: 28 }, (_, idx) => ({
+      id: 1100 + idx,
+      name: `CN-World-${idx + 1}`,
+    }));
+    const cnDc: DataCenter = {
+      name: '陆行鸟',
+      region: '中国',
+      worlds: cnWorlds,
+    };
+    const setSelectedServer = jest.fn();
+
+    const { container } = render(
+      <MarketServerSelector
+        region="中国"
+        homeDc={cnDc}
+        dcs={[cnDc]}
+        homeWorldName="CN-World-1"
+        selectedServer={{ type: 'dc', dc: cnDc }}
+        setSelectedServer={setSelectedServer}
+      />
+    );
+
+    expect(container.querySelector('.item_nav_worlds--dense')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'CN-World-1' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'CN-World-28' })).not.toBeNull();
   });
 });
